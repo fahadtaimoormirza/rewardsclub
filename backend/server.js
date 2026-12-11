@@ -357,10 +357,39 @@ const server = http.createServer(async (req, res) => {
   serveStatic(req, res, pathname);
 });
 
+server.on("error", (e) => {
+  if (e.code === "EADDRINUSE") {
+    console.log("");
+    console.log("==========================================================");
+    console.log(" ERROR: port " + PORT + " is already in use.");
+    console.log(" Another RewardsClub backend is probably still running.");
+    console.log(" Fix: run  STOP.bat  and then LIVE.bat again.");
+    console.log("==========================================================");
+  } else {
+    console.log("");
+    console.log("==========================================================");
+    console.log(" ERROR starting the server: " + e.message);
+    console.log("==========================================================");
+  }
+  process.exit(1);
+});
+
+process.on("uncaughtException", (e) => {
+  console.log("");
+  console.log("==========================================================");
+  console.log(" CRASH (uncaught error): " + e.message);
+  console.log(" Send a screenshot of this window for help.");
+  console.log("==========================================================");
+  process.exit(1);
+});
+
 server.listen(PORT, () => {
-  console.log(`RewardsClub API + frontend listening on http://localhost:${PORT}`);
-  console.log(`Frontend dir: ${FRONTEND}`);
-  console.log(`DB file: ${db.DB_PATH || "rewardsclub.db"}`);
+  console.log("");
+  console.log("==========================================================");
+  console.log(`  BACKEND IS RUNNING on http://localhost:${PORT}`);
+  console.log(`  Frontend dir: ${FRONTEND}`);
+  console.log(`  Data file:    ${db.DB_PATH || db.DATA_FILE || "rewardsclub.db"}`);
+  console.log("==========================================================");
 });
 
 // ---------- admin bootstrap (always ensure an admin exists) ----------
