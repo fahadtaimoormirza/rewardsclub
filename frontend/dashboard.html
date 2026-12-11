@@ -204,16 +204,69 @@
 </div>
 
 <script src="js/app.js"></script>
+<script src="js/api.js"></script>
 <script>
-// No account yet → don't show a dashboard; send them to sign in.
+// Load the dashboard from the backend if signed in, else local demo, else guard.
 (function () {
-  if (!RC.currentUser()) {
+  const localUser = RC.currentUser();
+  if (!localUser && !(window.API && API.token())) {
     document.querySelector("main").style.display = "none";
     document.querySelector("header.nav").style.display = "none";
     document.querySelector(".footer").style.display = "none";
     document.querySelector(".section").style.display = "none";
     const note = document.getElementById("guard-note");
     note.hidden = false;
+    return;
+  }
+  if (window.API && API.token()) {
+    // backend mode: fetch real data
+    API.myDashboard().then((dash) => {
+      const u = JSON.parse(localStorage.getItem("rc_user") || "null") || {};
+      fillDashboard(dash, u.name || "Member");
+      renderLocalPlans();
+      drawChart(dash);
+    }).catch(() => {
+      // backend unreachable → fall back to local demo data
+      fillFromLocal(localUser);
+      renderLocalPlans();
+    });
+  } else {
+    fillFromLocal(localUser);
+    renderLocalPlans();
+    drawChart(RC.ensureDash() || RC.defaultDash());
+  }
+
+  function fillFromLocal(user) {
+    const dash = user ? user.dashboard : null;
+    fillDashboard(dash || RC.defaultDash(), user ? user.name : "Member");
+  }
+
+  function fillDashboard(dash, name) {
+    document.getElementById("spend-total").textContent = "PKR " + (dash.kpi ? dash.kpi.spendTotal : dash.spendTotal || 0).toLocaleString();
+    document.getElementById("comm-total").textContent = "PKR " + (dash.kpi ? dash.kpi.commTotal : dash.commTotal || 0).toLocaleString();
+    document.getElementById("referrals").textContent = String(dash.kpi ? dash.kpi.referrals : dash.referrals || 0);
+    const planIndex = dash.planIndex || 0;
+    document.getElementById("rate-val").textContent = RC.PLAN_RATES[planIndex] + "%";
+    document.getElementById("rate-hint").textContent = planIndex === 0
+      ? "Add a plan to unlock your rate"
+      : RC.PLAN_NAMES[planIndex].split(" (")[0] + " plan active";
+    document.getElementById("dash-name").textContent = name;
+    const badge = document.getElementById("plan-badge");
+    badge.textContent = planIndex === 0 ? "No active plan" : RC.PLAN_NAMES[planIndex];
+    document.getElementById("no-plan").style.display = planIndex === 0 ? "block" : "none";
+  }
+
+  function renderLocalPlans() {
+    const io = new IntersectionObserver((es) => es.forEach((e) => {
+      if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
+    }), { threshold: 0.12 });
+    document.querySelectorAll(".plan").forEach((el) => io.observe(el));
+  }
+
+  function drawChart(dash) {
+    if (!dash) return;
+    const c = document.getElementById("perf-chart");
+    if (c) RC.drawChart(c, dash.spendings || [0,0,0,0,0,0,0], dash.commission || [0,0,0,0,0,0,0]);
   }
 })();
 </script>

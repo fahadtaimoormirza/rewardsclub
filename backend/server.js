@@ -19,7 +19,11 @@ const {
 } = db;
 
 const PORT = process.env.PORT || 4000;
-const FRONTEND = process.env.FRONTEND_DIR || path.join(__dirname, "..", "rewardsclub");
+const FRONTEND = process.env.FRONTEND_DIR || (() => {
+  const candidates = [path.join(__dirname, "..", "frontend"), path.join(__dirname, "..", "rewardsclub")];
+  for (const c of candidates) if (fs.existsSync(c)) return c;
+  return candidates[0];
+})();
 
 // ---------- tiny helpers ----------
 function send(res, status, body, headers = {}) {
@@ -358,14 +362,18 @@ server.listen(PORT, () => {
   console.log(`DB file: ${db.DB_PATH || "rewardsclub.db"}`);
 });
 
-// ---------- admin bootstrap (optional) ----------
-// Set ADMIN_EMAIL + ADMIN_PASSWORD env vars before running to auto-create an admin account.
-const BOOT_ADMIN_EMAIL = process.env.ADMIN_EMAIL;
-const BOOT_ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
-if (BOOT_ADMIN_EMAIL && BOOT_ADMIN_PASSWORD) {
-  if (!getUserByEmail(BOOT_ADMIN_EMAIL)) {
-    const u = createUser({ name: "Admin", email: BOOT_ADMIN_EMAIL, phone: "0000", passwordHash: auth.hashPassword(BOOT_ADMIN_PASSWORD) });
+// ---------- admin bootstrap (always ensure an admin exists) ----------
+// Uses ADMIN_EMAIL / ADMIN_PASSWORD env vars when provided, otherwise defaults.
+(function bootstrapAdmin() {
+  const email = (process.env.ADMIN_EMAIL || "admin@rewardsclub.com").toLowerCase();
+  const pass = process.env.ADMIN_PASSWORD || "admin123";
+  const existing = getUserByEmail(email);
+  if (!existing) {
+    const u = createUser({ name: "Admin", email, phone: "0000", passwordHash: auth.hashPassword(pass) });
     db.db.prepare("UPDATE users SET is_admin = 1 WHERE id = ?").run(u.id);
-    console.log("Bootstrapped admin:", BOOT_ADMIN_EMAIL);
+    console.log("Created admin account: " + email + " / " + pass);
+  } else if (!existing.isAdmin) {
+    db.db.prepare("UPDATE users SET is_admin = 1 WHERE id = ?").run(existing.id);
+    console.log("Upgraded existing user to admin: " + email);
   }
-}
+})();

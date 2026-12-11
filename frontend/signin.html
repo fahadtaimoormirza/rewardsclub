@@ -76,14 +76,22 @@ document.getElementById("signin-form").addEventListener("submit", function (ev) 
   if (!email) { err.textContent = "Please enter your email."; return; }
   if (!pass) { err.textContent = "Please enter your password."; return; }
 
-  // Account must exist (created via signup.html), otherwise send them back.
-  const user = JSON.parse(localStorage.getItem("rc_user") || "null");
-  if (!user || user.email !== email.toLowerCase()) {
-    err.textContent = "No account found for this email. Create one first.";
-    return;
-  }
-  // Go straight to their dashboard.
-  location.href = "dashboard.html";
+  // Try the real backend first; fall back to local demo mode if it's offline.
+  (async () => {
+    try {
+      const res = await API.login({ email: email.toLowerCase(), password: pass });
+      API.setToken(res.token);
+      localStorage.setItem("rc_user", JSON.stringify(res.user));
+      location.href = "dashboard.html";
+    } catch (e) {
+      const user = JSON.parse(localStorage.getItem("rc_user") || "null");
+      if (user && user.email === email.toLowerCase()) {
+        location.href = "dashboard.html";
+      } else {
+        err.textContent = "No account found for this email. Create one first.";
+      }
+    }
+  })();
 });
 </script>
 </body>

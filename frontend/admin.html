@@ -9,6 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
+<script src="js/api.js"></script>
 <style>
 .badge-admin { background: var(--ink); color: #fff; font-size: .72rem; font-weight: 700; letter-spacing: .1em; padding: .4em .9em; border-radius: 999px; text-transform: uppercase; }
 .admin-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin: 30px 0 8px; }
@@ -26,6 +27,14 @@
 .chart-mini canvas { width: 100%; height: 100%; display: block; }
 .save-flash { display: none; font-weight: 700; color: var(--seagreen-deep); font-size: .85rem; }
 .save-flash.on { display: inline; }
+.pay-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; margin-top: 24px; }
+.pay-table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+.pay-table th { text-align: left; color: var(--muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.pay-table td { padding: 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.st-pill { display: inline-block; font-size: .72rem; font-weight: 700; padding: .3em .8em; border-radius: 999px; }
+.st-pill.pending { background: #FBF0D9; color: #8a6a2f; }
+.st-pill.verified { background: var(--seagreen-soft); color: var(--seagreen-deep); }
+.st-pill.rejected { background: #F6E0D8; color: var(--danger); }
 </style>
 </head>
 <body>
@@ -40,26 +49,30 @@
       <a href="admin.html">Admin</a>
     </nav>
     <div class="nav-actions">
-      <a href="signin.html" class="btn btn-ghost">Back to sign in</a>
+      <a href="#" id="nav-signout" class="btn btn-ghost">Sign out</a>
     </div>
   </div>
 </header>
 
 <main class="wrap">
 
-  <!-- ============ ADMIN LOGIN GATE ============ -->
+  <!-- ============ ADMIN LOGIN ============ -->
   <div id="admin-gate" style="display:none;">
     <div class="narrow" style="margin:70px auto 0; background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:30px; box-shadow:var(--shadow);">
       <span class="eyebrow">Admin access</span>
       <h1 style="font-size:1.6rem;">Admin console</h1>
-      <p>Enter the admin password to customize user dashboards.</p>
+      <p>Sign in with your admin account to manage user dashboards and payments.</p>
       <div class="field">
-        <label for="adm-pass">Admin password</label>
-        <input id="adm-pass" type="password" placeholder="admin password" autocomplete="off">
+        <label for="adm-email">Admin email</label>
+        <input id="adm-email" type="email" placeholder="admin@rewardsclub.com" autocomplete="username">
+      </div>
+      <div class="field">
+        <label for="adm-pass">Password</label>
+        <input id="adm-pass" type="password" placeholder="••••••••" autocomplete="current-password">
       </div>
       <div class="err" id="adm-err"></div>
-      <button class="btn btn-primary btn-block" id="adm-unlock">Unlock console</button>
-      <p style="font-size:.8rem; margin:14px 0 0; color:var(--muted);">Default password: <b>admin123</b> — change it in <code>js/app.js</code>.</p>
+      <button class="btn btn-primary btn-block" id="adm-login">Sign in to console</button>
+      <p style="font-size:.8rem; margin:14px 0 0; color:var(--muted);">Default admin: <b>admin@rewardsclub.com</b> / <b>admin123</b> (auto-created when the server starts).</p>
     </div>
   </div>
 
@@ -70,177 +83,240 @@
         <span class="eyebrow">Admin</span>
         <h1 style="font-size:1.7rem; margin:4px 0 0;">User dashboards</h1>
       </div>
-      <span class="badge-admin">Console unlocked</span>
+      <span class="badge-admin" id="whoami">Console unlocked</span>
     </div>
-    <p>Pick a user to preview and edit the exact dashboard they see. Every save shows up on their dashboard the next time they sign in.</p>
+    <p>Pick a user to preview and edit the exact dashboard they see. Every save is live on their dashboard immediately.</p>
 
     <div class="users-grid">
-      <!-- user list -->
       <div class="user-list" id="user-list"></div>
-
-      <!-- editor -->
       <div class="chart-card" id="editor">
         <p style="color:var(--muted);">Select a user to begin editing.</p>
+      </div>
+    </div>
+
+    <!-- payments queue -->
+    <div class="pay-card" id="payments-block">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <div>
+          <span class="eyebrow">Payment queue</span>
+          <h2 style="font-size:1.2rem; margin:4px 0 0;">Orders &amp; slips</h2>
+        </div>
+        <button class="btn btn-ghost" id="refresh-pays" style="padding:.5em 1em; font-size:.85rem;">Refresh</button>
+      </div>
+      <div style="overflow-x:auto;">
+        <table class="pay-table" id="pay-table">
+          <thead>
+            <tr><th>#</th><th>User</th><th>Plan</th><th>Amount</th><th>Method</th><th>Slip</th><th>Status</th><th></th></tr>
+          </thead>
+          <tbody id="pay-body"><tr><td colspan="8" style="color:var(--muted);">Loading…</td></tr></tbody>
+        </table>
       </div>
     </div>
   </div>
 
 </main>
 
-<footer class="footer">
-  <div class="wrap">
-    <a class="brand" href="index.html"><span class="dot">◆</span> Rewards<span>Club</span></a>
-    <small>© 2026 RewardsClub · Admin console</small>
-  </div>
-</footer>
-
 <script src="js/app.js"></script>
 <script>
-let ACTIVE_EMAIL = null;
+const $ = (id) => document.getElementById(id);
 
-/* ---------- gate: only show the console if the admin unlocked this session ---------- */
+/* ---------- gate: sign in via API ---------- */
 (function init() {
-  if (sessionStorage.getItem("rc_admin") === "1") {
-    enterConsole();
+  if (API.token()) {
+    API.me().then((u) => {
+      if (u.isAdmin) enterConsole(u);
+      else showGate("This account is not an admin. Sign out and use an admin account.");
+    }).catch(() => showGate("Session expired. Sign in again."));
   } else {
-    document.getElementById("admin-gate").style.display = "block";
-    const pass = document.getElementById("adm-pass");
-    document.getElementById("adm-unlock").addEventListener("click", tryUnlock);
-    pass.addEventListener("keydown", (e) => { if (e.key === "Enter") tryUnlock(); });
-    function tryUnlock() {
-      const err = document.getElementById("adm-err");
-      if (pass.value === ADMIN_PASSWORD) {
-        sessionStorage.setItem("rc_admin", "1");
-        err.textContent = "";
-        enterConsole();
-      } else {
-        err.textContent = "Incorrect password. Try again.";
-      }
-    }
+    showGate();
   }
+
+  function showGate(msg) {
+    $("admin-gate").style.display = "block";
+    $("admin-console").style.display = "none";
+    if (msg) $("adm-err").textContent = msg;
+  }
+
+  $("adm-login").addEventListener("click", doLogin);
+  $("adm-pass").addEventListener("keydown", (e) => { if (e.key === "Enter") doLogin(); });
+
+  function doLogin() {
+    const email = $("adm-email").value.trim();
+    const pass = $("adm-pass").value;
+    $("adm-err").textContent = "";
+    API.login({ email, password: pass }).then((res) => {
+      API.setToken(res.token);
+      if (res.user.isAdmin) enterConsole(res.user);
+      else $("adm-err").textContent = "This account is not an admin.";
+    }).catch((e) => {
+      $("adm-err").textContent = e.message || "Sign-in failed. Check the URL / credentials.";
+    });
+  }
+
+  $("nav-signout").addEventListener("click", (e) => {
+    e.preventDefault();
+    API.setToken(null);
+    location.href = "signin.html";
+  });
 })();
 
-function enterConsole() {
-  document.getElementById("admin-gate").style.display = "none";
-  document.getElementById("admin-console").style.display = "block";
-  renderUserList();
+function enterConsole(u) {
+  $("admin-gate").style.display = "none";
+  $("admin-console").style.display = "block";
+  $("whoami").textContent = "Admin · " + (u.email || "console");
+  loadUsers();
+  loadPayments();
 }
 
-/* ---------- user list ---------- */
-function renderUserList() {
-  const users = RC.allUsers(); // [{email, name, ...dash}]
-  const list = document.getElementById("user-list");
-  if (!users.length) {
-    list.innerHTML = '<p style="font-size:.85rem; color:var(--muted); padding:8px 6px;">No users yet. New accounts created on the site appear here automatically.</p>';
-    document.getElementById("editor").innerHTML = '<p style="color:var(--muted);">No users to edit yet.</p>';
-    return;
-  }
-  if (!ACTIVE_EMAIL || !users.find((u) => u.email === ACTIVE_EMAIL)) {
-    ACTIVE_EMAIL = users[0].email;
-  }
-  list.innerHTML = users.map((u) =>
-    '<div class="user-item' + (u.email === ACTIVE_EMAIL ? " active" : "") + '" data-email="' + u.email + '">' +
-      '<div class="av">' + (u.name || u.email || "?").charAt(0).toUpperCase() + '</div>' +
-      '<div><b>' + (u.name || u.email) + '</b><small>' + u.email + '</small></div>' +
-    '</div>'
-  ).join("");
-  list.querySelectorAll(".user-item").forEach((it) => {
-    it.addEventListener("click", () => {
-      ACTIVE_EMAIL = it.dataset.email;
-      renderUserList();
-      renderEditor();
+/* ---------- user list + editor ---------- */
+let ACTIVE_USER = null;
+
+function loadUsers() {
+  API.adminUsers().then((users) => {
+    const list = $("user-list");
+    if (!users.length) {
+      list.innerHTML = '<p style="font-size:.85rem; color:var(--muted); padding:8px 6px;">No users yet. Accounts created on the site appear here.</p>';
+      $("editor").innerHTML = '<p style="color:var(--muted);">No users to edit yet.</p>';
+      return;
+    }
+    if (!ACTIVE_USER || !users.find((x) => x.id === ACTIVE_USER.id)) ACTIVE_USER = users[0];
+    list.innerHTML = users.map((x) =>
+      '<div class="user-item' + (x.id === ACTIVE_USER.id ? " active" : "") + '" data-id="' + x.id + '">' +
+      '<div class="av">' + (x.name || x.email || "?").charAt(0).toUpperCase() + '</div>' +
+      '<div><b>' + (x.name || "User #" + x.id) + '</b><small>' + x.email + '</small></div></div>'
+    ).join("");
+    list.querySelectorAll(".user-item").forEach((it) => {
+      it.addEventListener("click", () => {
+        ACTIVE_USER = users.find((x) => String(x.id) === it.dataset.id);
+        loadUsers();
+        loadEditor();
+      });
     });
+    loadEditor();
+  }).catch((e) => {
+    $("user-list").innerHTML = '<p style="font-size:.85rem;color:var(--danger);">' + e.message + "</p>";
   });
-  renderEditor();
 }
 
-/* ---------- editor ---------- */
-function renderEditor() {
-  if (!ACTIVE_EMAIL) return;
-  const u = RC.loadDash(ACTIVE_EMAIL);
-  const ed = document.getElementById("editor");
-  ed.innerHTML =
-    '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">' +
-      '<div><b style="font-size:1.15rem;">Editing: ' + (u.name || u.email) + '</b>' +
-      '<p style="margin:0; font-size:.85rem;">Changes save straight to this user\'s dashboard.</p></div>' +
-      '<span class="save-flash" id="save-flash">Saved ✓</span>' +
-    '</div>' +
+function loadEditor() {
+  if (!ACTIVE_USER) return;
+  API.adminUser(ACTIVE_USER.id).then((u) => {
+    const d = u.dashboard || {};
+    const ed = $("editor");
+    ed.innerHTML =
+      '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">' +
+        '<div><b style="font-size:1.15rem;">Editing: ' + (u.name || u.email) + '</b>' +
+        '<p style="margin:0; font-size:.85rem;">Changes are live on their dashboard immediately.</p></div>' +
+        '<span class="save-flash" id="save-flash">Saved ✓</span>' +
+      '</div>' +
 
-    '<h3 style="font-size:1rem;">KPI cards</h3>' +
-    '<div class="edit-grid">' +
-      '<div class="field" style="margin:0;"><label>Total spendings (PKR)</label>' +
-        '<input type="number" id="ed-spend-total" value="' + u.kpi.spendTotal + '"></div>' +
-      '<div class="field" style="margin:0;"><label>Commission earned (PKR)</label>' +
-        '<input type="number" id="ed-comm-total" value="' + u.kpi.commTotal + '"></div>' +
-      '<div class="field" style="margin:0;"><label>Active referrals</label>' +
-        '<input type="number" id="ed-referrals" value="' + u.kpi.referrals + '"></div>' +
-      '<div class="field" style="margin:0;"><label>Plan</label>' +
-        '<select id="ed-plan">' +
-          RC.PLAN_NAMES.map((p, i) => '<option value="' + i + '"' + (u.planIndex === i ? " selected" : "") + '>' + p + '</option>').join("") +
+      '<h3 style="font-size:1rem;">KPI cards</h3>' +
+      '<div class="edit-grid">' +
+        '<div class="field" style="margin:0;"><label>Total spendings (PKR)</label><input type="number" id="ed-spend-total" value="' + (d.spendTotal || 0) + '"></div>' +
+        '<div class="field" style="margin:0;"><label>Commission earned (PKR)</label><input type="number" id="ed-comm-total" value="' + (d.commTotal || 0) + '"></div>' +
+        '<div class="field" style="margin:0;"><label>Active referrals</label><input type="number" id="ed-referrals" value="' + (d.referrals || 0) + '"></div>' +
+        '<div class="field" style="margin:0;"><label>Plan</label><select id="ed-plan">' +
+          RC.PLAN_NAMES.map((p, i) => '<option value="' + i + '"' + ((d.planIndex || 0) === i ? " selected" : "") + '>' + p + '</option>').join("") +
         '</select></div>' +
-    '</div>' +
+      '</div>' +
 
-    '<h3 style="font-size:1rem; margin-top:20px;">Monthly graph data</h3>' +
-    '<p style="font-size:.85rem; color:var(--muted);">One value per month, left to right (Jun → Dec). 7 values, comma separated.</p>' +
-    '<div class="edit-grid">' +
-      '<div class="field" style="margin:0;"><label>Spendings by month (PKR)</label>' +
-        '<input type="text" id="ed-spend-months" value="' + u.spendings.join(", ") + '"></div>' +
-      '<div class="field" style="margin:0;"><label>Commission rate by month (%)</label>' +
-        '<input type="text" id="ed-comm-months" value="' + u.commission.join(", ") + '"></div>' +
-    '</div>' +
+      '<h3 style="font-size:1rem; margin-top:20px;">Monthly graph data</h3>' +
+      '<p style="font-size:.85rem; color:var(--muted);">One value per month, left to right (Jun → Dec). 7 values, comma separated.</p>' +
+      '<div class="edit-grid">' +
+        '<div class="field" style="margin:0;"><label>Spendings by month (PKR)</label><input type="text" id="ed-spend-months" value="' + (d.spendings || []).join(", ") + '"></div>' +
+        '<div class="field" style="margin:0;"><label>Commission rate by month (%)</label><input type="text" id="ed-comm-months" value="' + (d.commission || []).join(", ") + '"></div>' +
+      '</div>' +
 
-    '<div style="margin-top:16px;">' +
-      '<small style="font-weight:700; color:var(--muted);">Live preview</small>' +
-      '<div class="chart-mini" style="margin-top:8px;"><canvas id="preview-chart"></canvas></div>' +
-    '</div>' +
+      '<div style="margin-top:16px;"><small style="font-weight:700; color:var(--muted);">Live preview</small>' +
+      '<div class="chart-mini" style="margin-top:8px;"><canvas id="preview-chart"></canvas></div></div>' +
 
-    '<div style="display:flex; gap:10px; margin-top:18px; flex-wrap:wrap;">' +
-      '<button class="btn btn-primary" id="ed-save">Save changes</button>' +
-      '<button class="btn btn-ghost" id="ed-reset">Reset to defaults</button>' +
-    '</div>';
+      '<div style="display:flex; gap:10px; margin-top:18px;">' +
+        '<button class="btn btn-primary" id="ed-save">Save changes</button>' +
+        '<button class="btn btn-ghost" id="ed-reset">Reset to defaults</button>' +
+      '</div>';
 
-  const readInputs = () => ({
-    kpi: {
-      spendTotal: parseFloat(document.getElementById("ed-spend-total").value) || 0,
-      commTotal: parseFloat(document.getElementById("ed-comm-total").value) || 0,
-      referrals: parseInt(document.getElementById("ed-referrals").value, 10) || 0,
-    },
-    planIndex: parseInt(document.getElementById("ed-plan").value, 10) || 0,
-    spendings: RC.parseSeries(document.getElementById("ed-spend-months").value),
-    commission: RC.parseSeries(document.getElementById("ed-comm-months").value),
+    $("ed-save").addEventListener("click", save);
+    $("ed-reset").addEventListener("click", () => {
+      API.adminUpdateDash(u.id, {
+        planIndex: 0, spendTotal: 0, commTotal: 0, referrals: 0,
+        spendings: "0,0,0,0,0,0,0", commission: "0,0,0,0,0,0,0",
+      }).then(loadEditor);
+    });
+
+    function readInputs() {
+      return {
+        planIndex: parseInt($("ed-plan").value, 10),
+        spendTotal: parseFloat($("ed-spend-total").value) || 0,
+        commTotal: parseFloat($("ed-comm-total").value) || 0,
+        referrals: parseInt($("ed-referrals").value, 10) || 0,
+        spendings: $("ed-spend-months").value,
+        commission: $("ed-comm-months").value,
+      };
+    }
+
+    function save() {
+      API.adminUpdateDash(u.id, readInputs()).then(() => {
+        const flash = $("save-flash");
+        flash.classList.add("on");
+        setTimeout(() => flash.classList.remove("on"), 1600);
+      }).catch((e) => alert("Save failed: " + e.message));
+    }
+
+    $("ed-spend-months").addEventListener("input", drawPreview);
+    $("ed-comm-months").addEventListener("input", drawPreview);
+
+    function drawPreview() {
+      const c = $("preview-chart");
+      if (!c) return;
+      const s = RC.parseSeries($("ed-spend-months").value);
+      const cm = RC.parseSeries($("ed-comm-months").value);
+      RC.drawChart(c, s, cm);
+    }
+    setTimeout(drawPreview, 40);
+  }).catch((e) => {
+    $("editor").innerHTML = '<p style="color:var(--danger);">' + e.message + "</p>";
   });
-
-  document.getElementById("ed-save").addEventListener("click", () => {
-    const data = readInputs();
-    data.email = ACTIVE_EMAIL;
-    data.name = u.name;
-    RC.saveDash(ACTIVE_EMAIL, data);
-    const flash = document.getElementById("save-flash");
-    flash.classList.add("on");
-    setTimeout(() => flash.classList.remove("on"), 1600);
-    drawPreview();
-  });
-
-  document.getElementById("ed-reset").addEventListener("click", () => {
-    const fresh = RC.defaultDash();
-    fresh.email = ACTIVE_EMAIL;
-    fresh.name = u.name;
-    RC.saveDash(ACTIVE_EMAIL, fresh);
-    renderEditor();
-  });
-
-  const onLive = () => drawPreview();
-  document.getElementById("ed-spend-months").addEventListener("input", onLive);
-  document.getElementById("ed-comm-months").addEventListener("input", onLive);
-
-  function drawPreview() {
-    const c = document.getElementById("preview-chart");
-    if (!c) return;
-    RC.drawChart(c, RC.parseSeries(document.getElementById("ed-spend-months").value),
-                     RC.parseSeries(document.getElementById("ed-comm-months").value));
-  }
-  setTimeout(drawPreview, 30);
 }
+
+/* ---------- payments queue ---------- */
+function loadPayments() {
+  API.adminPayments().then((pays) => {
+    const body = $("pay-body");
+    if (!pays.length) {
+      body.innerHTML = '<tr><td colspan="8" style="color:var(--muted);">No orders yet. When a customer buys a plan on the site, the order shows up here for verification.</td></tr>';
+      return;
+    }
+    body.innerHTML = pays.map((p) => {
+      const planName = RC.PLAN_NAMES[p.plan_index] || ("Plan #" + p.plan_index);
+      const slip = p.slip_path ? '<a href="api/slips/' + p.slip_path + '" target="_blank" style="font-weight:700;">View</a>' : "—";
+      let actions = "";
+      if (p.status === "pending") {
+        actions =
+          '<button class="btn btn-primary" style="padding:.4em .9em; font-size:.78rem;" data-act="verify" data-id="' + p.id + '">Verify</button> ' +
+          '<button class="btn btn-ghost" style="padding:.4em .9em; font-size:.78rem; color:var(--danger); box-shadow:inset 0 0 0 1.5px var(--danger);" data-act="reject" data-id="' + p.id + '">Reject</button>';
+      }
+      return '<tr>' +
+        '<td>' + p.id + '</td>' +
+        '<td><b>' + (p.name || "User #" + p.user_id) + '</b><br><small style="color:var(--muted);">' + p.email + '</small></td>' +
+        '<td>' + planName + '</td>' +
+        '<td>PKR ' + p.amount + '</td>' +
+        '<td>' + p.method + '</td>' +
+        '<td>' + slip + '</td>' +
+        '<td><span class="st-pill ' + p.status + '">' + p.status + '</span></td>' +
+        '<td>' + actions + '</td>' +
+      '</tr>';
+    }).join("");
+    body.querySelectorAll("[data-act]").forEach((b) => {
+      b.addEventListener("click", () => {
+        const fn = b.dataset.act === "verify" ? API.adminVerify : API.adminReject;
+        fn(b.dataset.id).then(loadPayments).catch((e) => alert(e.message));
+      });
+    });
+  }).catch((e) => {
+    $("pay-body").innerHTML = '<tr><td colspan="8" style="color:var(--danger);">' + e.message + "</td></tr>";
+  });
+}
+$("refresh-pays").addEventListener("click", loadPayments);
 </script>
 </body>
 </html>
