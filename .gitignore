@@ -1,0 +1,6 @@
+node_modules/
+backend/rewardsclub.db
+backend/rewardsclub.db-shm
+backend/rewardsclub.db-wal
+backend/uploads/*
+!backend/uploads/.gitkeep

@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin — RewardsClub</title>
+<meta name="description" content="RewardsClub admin console: customize and edit each user's dashboard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<style>
+.badge-admin { background: var(--ink); color: #fff; font-size: .72rem; font-weight: 700; letter-spacing: .1em; padding: .4em .9em; border-radius: 999px; text-transform: uppercase; }
+.admin-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin: 30px 0 8px; }
+.users-grid { display: grid; grid-template-columns: 280px 1fr; gap: 20px; margin: 20px 0 40px; }
+.user-list { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; align-self: start; }
+.user-item { display: flex; gap: 10px; align-items: center; padding: 12px; border-radius: var(--radius-sm); cursor: pointer; border: 1px solid transparent; }
+.user-item:hover { background: var(--beige-soft); }
+.user-item.active { background: var(--seagreen-soft); border-color: var(--seagreen); }
+.user-item .av { width: 38px; height: 38px; border-radius: 50%; background: var(--seagreen); color: #fff; display: grid; place-items: center; font-weight: 800; flex: 0 0 38px; }
+.user-item small { color: var(--muted); display: block; font-size: .78rem; }
+@media (max-width: 780px) { .users-grid { grid-template-columns: 1fr; } }
+.edit-grid { display: grid; grid-template-columns: repeat(2,1fr); gap: 12px; }
+@media (max-width: 620px) { .edit-grid { grid-template-columns: 1fr; } }
+.chart-mini { height: 220px; }
+.chart-mini canvas { width: 100%; height: 100%; display: block; }
+.save-flash { display: none; font-weight: 700; color: var(--seagreen-deep); font-size: .85rem; }
+.save-flash.on { display: inline; }
+</style>
+</head>
+<body>
+
+<!-- ============ NAV ============ -->
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="index.html"><span class="dot">◆</span> Rewards<span>Club</span></a>
+    <nav class="nav-links">
+      <a href="index.html">Site</a>
+      <a href="dashboard.html">User dashboard</a>
+      <a href="admin.html">Admin</a>
+    </nav>
+    <div class="nav-actions">
+      <a href="signin.html" class="btn btn-ghost">Back to sign in</a>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- ============ ADMIN LOGIN GATE ============ -->
+  <div id="admin-gate" style="display:none;">
+    <div class="narrow" style="margin:70px auto 0; background:var(--surface); border:1px solid var(--line); border-radius:var(--radius); padding:30px; box-shadow:var(--shadow);">
+      <span class="eyebrow">Admin access</span>
+      <h1 style="font-size:1.6rem;">Admin console</h1>
+      <p>Enter the admin password to customize user dashboards.</p>
+      <div class="field">
+        <label for="adm-pass">Admin password</label>
+        <input id="adm-pass" type="password" placeholder="admin password" autocomplete="off">
+      </div>
+      <div class="err" id="adm-err"></div>
+      <button class="btn btn-primary btn-block" id="adm-unlock">Unlock console</button>
+      <p style="font-size:.8rem; margin:14px 0 0; color:var(--muted);">Default password: <b>admin123</b> — change it in <code>js/app.js</code>.</p>
+    </div>
+  </div>
+
+  <!-- ============ CONSOLE ============ -->
+  <div id="admin-console" style="display:none;">
+    <div class="admin-head">
+      <div>
+        <span class="eyebrow">Admin</span>
+        <h1 style="font-size:1.7rem; margin:4px 0 0;">User dashboards</h1>
+      </div>
+      <span class="badge-admin">Console unlocked</span>
+    </div>
+    <p>Pick a user to preview and edit the exact dashboard they see. Every save shows up on their dashboard the next time they sign in.</p>
+
+    <div class="users-grid">
+      <!-- user list -->
+      <div class="user-list" id="user-list"></div>
+
+      <!-- editor -->
+      <div class="chart-card" id="editor">
+        <p style="color:var(--muted);">Select a user to begin editing.</p>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<footer class="footer">
+  <div class="wrap">
+    <a class="brand" href="index.html"><span class="dot">◆</span> Rewards<span>Club</span></a>
+    <small>© 2026 RewardsClub · Admin console</small>
+  </div>
+</footer>
+
+<script src="js/app.js"></script>
+<script>
+let ACTIVE_EMAIL = null;
+
+/* ---------- gate: only show the console if the admin unlocked this session ---------- */
+(function init() {
+  if (sessionStorage.getItem("rc_admin") === "1") {
+    enterConsole();
+  } else {
+    document.getElementById("admin-gate").style.display = "block";
+    const pass = document.getElementById("adm-pass");
+    document.getElementById("adm-unlock").addEventListener("click", tryUnlock);
+    pass.addEventListener("keydown", (e) => { if (e.key === "Enter") tryUnlock(); });
+    function tryUnlock() {
+      const err = document.getElementById("adm-err");
+      if (pass.value === ADMIN_PASSWORD) {
+        sessionStorage.setItem("rc_admin", "1");
+        err.textContent = "";
+        enterConsole();
+      } else {
+        err.textContent = "Incorrect password. Try again.";
+      }
+    }
+  }
+})();
+
+function enterConsole() {
+  document.getElementById("admin-gate").style.display = "none";
+  document.getElementById("admin-console").style.display = "block";
+  renderUserList();
+}
+
+/* ---------- user list ---------- */
+function renderUserList() {
+  const users = RC.allUsers(); // [{email, name, ...dash}]
+  const list = document.getElementById("user-list");
+  if (!users.length) {
+    list.innerHTML = '<p style="font-size:.85rem; color:var(--muted); padding:8px 6px;">No users yet. New accounts created on the site appear here automatically.</p>';
+    document.getElementById("editor").innerHTML = '<p style="color:var(--muted);">No users to edit yet.</p>';
+    return;
+  }
+  if (!ACTIVE_EMAIL || !users.find((u) => u.email === ACTIVE_EMAIL)) {
+    ACTIVE_EMAIL = users[0].email;
+  }
+  list.innerHTML = users.map((u) =>
+    '<div class="user-item' + (u.email === ACTIVE_EMAIL ? " active" : "") + '" data-email="' + u.email + '">' +
+      '<div class="av">' + (u.name || u.email || "?").charAt(0).toUpperCase() + '</div>' +
+      '<div><b>' + (u.name || u.email) + '</b><small>' + u.email + '</small></div>' +
+    '</div>'
+  ).join("");
+  list.querySelectorAll(".user-item").forEach((it) => {
+    it.addEventListener("click", () => {
+      ACTIVE_EMAIL = it.dataset.email;
+      renderUserList();
+      renderEditor();
+    });
+  });
+  renderEditor();
+}
+
+/* ---------- editor ---------- */
+function renderEditor() {
+  if (!ACTIVE_EMAIL) return;
+  const u = RC.loadDash(ACTIVE_EMAIL);
+  const ed = document.getElementById("editor");
+  ed.innerHTML =
+    '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">' +
+      '<div><b style="font-size:1.15rem;">Editing: ' + (u.name || u.email) + '</b>' +
+      '<p style="margin:0; font-size:.85rem;">Changes save straight to this user\'s dashboard.</p></div>' +
+      '<span class="save-flash" id="save-flash">Saved ✓</span>' +
+    '</div>' +
+
+    '<h3 style="font-size:1rem;">KPI cards</h3>' +
+    '<div class="edit-grid">' +
+      '<div class="field" style="margin:0;"><label>Total spendings (PKR)</label>' +
+        '<input type="number" id="ed-spend-total" value="' + u.kpi.spendTotal + '"></div>' +
+      '<div class="field" style="margin:0;"><label>Commission earned (PKR)</label>' +
+        '<input type="number" id="ed-comm-total" value="' + u.kpi.commTotal + '"></div>' +
+      '<div class="field" style="margin:0;"><label>Active referrals</label>' +
+        '<input type="number" id="ed-referrals" value="' + u.kpi.referrals + '"></div>' +
+      '<div class="field" style="margin:0;"><label>Plan</label>' +
+        '<select id="ed-plan">' +
+          RC.PLAN_NAMES.map((p, i) => '<option value="' + i + '"' + (u.planIndex === i ? " selected" : "") + '>' + p + '</option>').join("") +
+        '</select></div>' +
+    '</div>' +
+
+    '<h3 style="font-size:1rem; margin-top:20px;">Monthly graph data</h3>' +
+    '<p style="font-size:.85rem; color:var(--muted);">One value per month, left to right (Jun → Dec). 7 values, comma separated.</p>' +
+    '<div class="edit-grid">' +
+      '<div class="field" style="margin:0;"><label>Spendings by month (PKR)</label>' +
+        '<input type="text" id="ed-spend-months" value="' + u.spendings.join(", ") + '"></div>' +
+      '<div class="field" style="margin:0;"><label>Commission rate by month (%)</label>' +
+        '<input type="text" id="ed-comm-months" value="' + u.commission.join(", ") + '"></div>' +
+    '</div>' +
+
+    '<div style="margin-top:16px;">' +
+      '<small style="font-weight:700; color:var(--muted);">Live preview</small>' +
+      '<div class="chart-mini" style="margin-top:8px;"><canvas id="preview-chart"></canvas></div>' +
+    '</div>' +
+
+    '<div style="display:flex; gap:10px; margin-top:18px; flex-wrap:wrap;">' +
+      '<button class="btn btn-primary" id="ed-save">Save changes</button>' +
+      '<button class="btn btn-ghost" id="ed-reset">Reset to defaults</button>' +
+    '</div>';
+
+  const readInputs = () => ({
+    kpi: {
+      spendTotal: parseFloat(document.getElementById("ed-spend-total").value) || 0,
+      commTotal: parseFloat(document.getElementById("ed-comm-total").value) || 0,
+      referrals: parseInt(document.getElementById("ed-referrals").value, 10) || 0,
+    },
+    planIndex: parseInt(document.getElementById("ed-plan").value, 10) || 0,
+    spendings: RC.parseSeries(document.getElementById("ed-spend-months").value),
+    commission: RC.parseSeries(document.getElementById("ed-comm-months").value),
+  });
+
+  document.getElementById("ed-save").addEventListener("click", () => {
+    const data = readInputs();
+    data.email = ACTIVE_EMAIL;
+    data.name = u.name;
+    RC.saveDash(ACTIVE_EMAIL, data);
+    const flash = document.getElementById("save-flash");
+    flash.classList.add("on");
+    setTimeout(() => flash.classList.remove("on"), 1600);
+    drawPreview();
+  });
+
+  document.getElementById("ed-reset").addEventListener("click", () => {
+    const fresh = RC.defaultDash();
+    fresh.email = ACTIVE_EMAIL;
+    fresh.name = u.name;
+    RC.saveDash(ACTIVE_EMAIL, fresh);
+    renderEditor();
+  });
+
+  const onLive = () => drawPreview();
+  document.getElementById("ed-spend-months").addEventListener("input", onLive);
+  document.getElementById("ed-comm-months").addEventListener("input", onLive);
+
+  function drawPreview() {
+    const c = document.getElementById("preview-chart");
+    if (!c) return;
+    RC.drawChart(c, RC.parseSeries(document.getElementById("ed-spend-months").value),
+                     RC.parseSeries(document.getElementById("ed-comm-months").value));
+  }
+  setTimeout(drawPreview, 30);
+}
+</script>
+</body>
+</html>
