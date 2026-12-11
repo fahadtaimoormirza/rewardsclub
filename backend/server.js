@@ -347,6 +347,7 @@ const server = http.createServer(async (req, res) => {
   if (pathname.startsWith("/api/")) {
     const r = matchRoute(req.method, pathname);
     if (!r) return send(res, 404, { error: "no route" });
+    req.params = r.params;
     try { await r.handler(req, res, r.params); }
     catch (e) { console.error(e); send(res, 500, { error: "server error" }); }
     return;
@@ -367,13 +368,6 @@ server.listen(PORT, () => {
 (function bootstrapAdmin() {
   const email = (process.env.ADMIN_EMAIL || "admin@rewardsclub.com").toLowerCase();
   const pass = process.env.ADMIN_PASSWORD || "admin123";
-  const existing = getUserByEmail(email);
-  if (!existing) {
-    const u = createUser({ name: "Admin", email, phone: "0000", passwordHash: auth.hashPassword(pass) });
-    db.db.prepare("UPDATE users SET is_admin = 1 WHERE id = ?").run(u.id);
-    console.log("Created admin account: " + email + " / " + pass);
-  } else if (!existing.isAdmin) {
-    db.db.prepare("UPDATE users SET is_admin = 1 WHERE id = ?").run(existing.id);
-    console.log("Upgraded existing user to admin: " + email);
-  }
+  const u = db.ensureAdmin ? db.ensureAdmin(email, pass) : null;
+  if (u) console.log("Admin account ready: " + email + " / " + pass);
 })();
