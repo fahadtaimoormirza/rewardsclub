@@ -258,22 +258,65 @@ function choosePlan(btn) {
 document.getElementById("slip-file").addEventListener("change", function () {
   const box = document.getElementById("slip-name");
   box.textContent = this.files.length ? this.files[0].name : "No file chosen";
-  updateNotifyLink();
 });
 
-// Build the WhatsApp notify link with a pre-filled message
+// Confirm order: Save to DB, then open WhatsApp
+async function confirmAndNotify(ev) {
+  ev.preventDefault();
+  const btn = document.getElementById("btn-notify");
+  const origText = btn.textContent;
+  btn.textContent = "Saving order...";
+  btn.style.opacity = "0.7";
+  btn.style.pointerEvents = "none";
+
+  const planName = (document.getElementById("selected-plan") || {}).value || "Pro";
+  const planMap = { "Starter":1, "Growth":2, "Pro":3, "Premium":4 };
+  const planIdx = planMap[planName] || 3;
+  const method = (document.querySelector('input[name="paymethod"]:checked') || {}).value || "jazzcash";
+  const slipFile = document.getElementById("slip-file").files[0];
+
+  try {
+    // 1. Save to database
+    const fd = new FormData();
+    fd.append("planIndex", planIdx);
+    fd.append("method", method);
+    if (slipFile) fd.append("slip", slipFile);
+
+    // We call the server API (even if not logged in)
+    const res = await fetch("/api/orders", { method: "POST", body: fd });
+    if (!res.ok) throw new Error("Server could not save order.");
+
+    // 2. Build and open WhatsApp
+    const msg =
+      "Hi RewardsClub! I have made a payment for the *" + planName + "* plan.\n" +
+      "Payment method: " + (method === "jazzcash" ? "JazzCash" : "Easypaisa") + "\n" +
+      "Payment slip attached: " + (slipFile ? "Yes" : "No") + "\n" +
+      "Please verify and activate my plan. Thank you!";
+    const waLink = "https://wa.me/923164649200?text=" + encodeURIComponent(msg);
+    window.open(waLink, "_blank");
+
+    btn.textContent = "Order saved! WhatsApp opened.";
+  } catch (err) {
+    console.error(err);
+    alert("Order could not be saved to server. Opening WhatsApp anyway.");
+    window.open(btn.href, "_blank");
+  } finally {
+    setTimeout(() => {
+      btn.textContent = origText;
+      btn.style.opacity = "1";
+      btn.style.pointerEvents = "auto";
+    }, 3000);
+  }
+}
+
+// Initial link setup (for fallback)
 function updateNotifyLink() {
   const plan = (document.getElementById("selected-plan") || {}).value || "Pro";
   const method = (document.querySelector('input[name="paymethod"]:checked') || {}).value || "jazzcash";
-  const slip = document.getElementById("slip-file").files.length > 0 ? "Yes (attached)" : "No";
-  const msg =
-    "Hi RewardsClub! I have made a payment for the *" + plan + "* plan.\n" +
-    "Payment method: " + (method === "jazzcash" ? "JazzCash" : "Easypaisa") + "\n" +
-    "Payment slip attached: " + slip + "\n" +
-    "Please verify and activate my plan. Thank you!";
-  const link = "https://wa.me/923164649200?text=" + encodeURIComponent(msg);
-  document.getElementById("btn-notify").href = link;
+  const msg = "Hi RewardsClub! Paying for *" + plan + "* via " + method;
+  document.getElementById("btn-notify").href = "https://wa.me/923164649200?text=" + encodeURIComponent(msg);
 }
+document.getElementById("btn-notify").addEventListener("click", confirmAndNotify);
 document.querySelectorAll('input[name="paymethod"]').forEach((r) => r.addEventListener("change", updateNotifyLink));
 document.querySelectorAll(".plan button").forEach((b) => b.addEventListener("click", () => setTimeout(updateNotifyLink, 50)));
 updateNotifyLink();

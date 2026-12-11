@@ -240,6 +240,40 @@ add("GET", /^\/api\/referral$/, (req, res) => {
   send(res, 200, referralCodeFor(u.id));
 });
 
+// public order (checkout "Buy Now")
+add("POST", /^\/api\/orders$/, async (req, res) => {
+  const ct = req.headers["content-type"] || "";
+  let planIndex, method, name = "", email = "", slipPath = null;
+  let userId = null;
+  const tok = getToken(req);
+  const payload = tok ? auth.verifyToken(tok) : null;
+  if (payload && payload.userId) {
+    const u = getUserById(payload.userId);
+    if (u) { userId = u.id; name = u.name; email = u.email; }
+  }
+  if (ct.includes("multipart/form-data")) {
+    let parsed;
+    try { parsed = await parseMultipart(req); } catch (e) { return send(res, 400, { error: "bad multipart" }); }
+    planIndex = parseInt(parsed.fields.planIndex, 10);
+    method = parsed.fields.method;
+    if (parsed.fields.name) name = name || parsed.fields.name;
+    if (parsed.fields.email) email = email || parsed.fields.email;
+    if (parsed.file) slipPath = parsed.file.filename;
+  } else {
+    let body;
+    try { body = await parseBody(req); } catch (e) { return send(res, 400, { error: "bad json" }); }
+    planIndex = parseInt(body.planIndex, 10);
+    method = body.method;
+    if (body.name) name = name || String(body.name);
+    if (body.email) email = email || String(body.email);
+  }
+  if (!PLANS[planIndex]) return send(res, 400, { error: "invalid plan" });
+  if (!["jazzcash", "easypaisa"].includes(method)) return send(res, 400, { error: "invalid method" });
+  const amount = PLANS[planIndex].deposit;
+  const p = db.createPayment({ userId, planIndex, amount, method, slipPath, name, email });
+  send(res, 201, p);
+});
+
 // ---------- admin routes ----------
 
 // list users
